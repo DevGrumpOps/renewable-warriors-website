@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 120" width="1120" height="240">
+<rect width="560" height="120" fill="#FFFFFF"/>
+<g transform="translate(14 9)"><path d="M50 4 L90 15 V48 C90 74 72 90 50 98 C28 90 10 74 10 48 V15 Z" fill="#0E1B2C"/>
+<path d="M50 9.5 L85 19 V48 C85 71 69 85 50 92.5 C31 85 15 71 15 48 V19 Z" fill="none" stroke="#F2A33A" stroke-width="1.6" opacity=".55"/>
+<g fill="#F2A33A"><path d="M34 50 A16 16 0 0 1 66 50 Z"/>
+<rect x="48.8" y="22" width="2.4" height="7" rx="1.2"/>
+<rect x="48.8" y="22" width="2.4" height="7" rx="1.2" transform="rotate(-45 50 50)"/>
+<rect x="48.8" y="22" width="2.4" height="7" rx="1.2" transform="rotate(45 50 50)"/>
+<rect x="48.8" y="22" width="2.4" height="7" rx="1.2" transform="rotate(-80 50 50)"/>
+<rect x="48.8" y="22" width="2.4" height="7" rx="1.2" transform="rotate(80 50 50)"/></g>
+<rect x="22" y="51.5" width="56" height="2.2" rx="1.1" fill="#F2A33A"/>
+<path d="M28 74 H38 C42 74 42 60 47 60 C52 60 52 66.5 57 66.5 C61.5 66.5 61.5 63.5 65 63.5 H73" fill="none" stroke="#2BB3A3" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M28 63.5 H73" stroke="#2BB3A3" stroke-width="1" stroke-dasharray="2 2.4" opacity=".6"/></g>
+<text x="128" y="62" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="800" font-size="40" letter-spacing="1" fill="#0E1B2C">RENEWABLE</text>
+<text x="128" y="98" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="800" font-size="31" letter-spacing="8.6" fill="#F2A33A">WARRIORS</text>
+<text x="372" y="97" font-family="Inter, Helvetica, Arial, sans-serif" font-weight="600" font-size="11" letter-spacing="2" fill="#5B6B7C">SCADA · PPC · TUNING</text>
+</svg>

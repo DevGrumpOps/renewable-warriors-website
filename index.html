@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Renewable Warriors</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="canonical" href="https://renewablewarriors.com/">
+<meta property="og:title" content="Renewable Warriors">
+<meta property="og:description" content="SCADA and power plant controller troubleshooting, changes, tuning and mod testing for utility-scale solar, storage and wind.">
+<meta property="og:url" content="https://renewablewarriors.com/">
+<meta property="og:image" content="https://renewablewarriors.com/assets/logos/rw-stacked.png">
+<meta property="og:type" content="website">
+<meta name="description" content="Renewable Warriors: SCADA and power plant controller (PPC) troubleshooting, changes, tuning and mod testing for utility-scale solar, storage and wind.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: control-room page. Navy header band + hero with a live-looking PPC step-response trace,
+   then plain sections on a cool off-white ground; the quote form is the page's destination. */
+:root{
+  --ink:#0E1B2C;        /* navy from the mark */
+  --ground:#F3F5F7;     /* cool off-white, slight blue bias */
+  --panel:#FFFFFF;
+  --fg:#16212F;
+  --muted:#556476;
+  --rule:#D6DDE5;
+  --amber:#E8962A;      /* sun / setpoint */
+  --amber-ink:#9A5A06;  /* amber readable as text on light */
+  --teal:#1E9C8E;       /* response trace */
+  --band:#0E1B2C; --band-fg:#EEF2F6; --band-muted:#9FB0C2; --band-rule:#22344A;
+  --focus:#1E9C8E;
+  --ok:#1E7F4E; --bad:#B42318;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --ground:#0B1522;--panel:#122033;--fg:#E3E9F0;--muted:#9AABBE;--rule:#24364C;
+  --amber:#F2A33A;--amber-ink:#F2A33A;--teal:#34C2B2;
+  --band:#08111C;--band-fg:#EEF2F6;--band-muted:#9FB0C2;--band-rule:#1C2C40;--focus:#34C2B2;
+  --ok:#4CC38A;--bad:#F97066;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --ground:#0B1522;--panel:#122033;--fg:#E3E9F0;--muted:#9AABBE;--rule:#24364C;
+  --amber:#F2A33A;--amber-ink:#F2A33A;--teal:#34C2B2;
+  --band:#08111C;--band-fg:#EEF2F6;--band-muted:#9FB0C2;--band-rule:#1C2C40;--focus:#34C2B2;
+  --ok:#4CC38A;--bad:#F97066;color-scheme:dark}
+
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-padding-top:70px}
+body{margin:0;background:var(--ground);color:var(--fg);font:16px/1.6 var(--body)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--band)}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);font-weight:700;line-height:1.05;text-wrap:balance;margin:0;letter-spacing:.01em}
+h2{font-size:clamp(2rem,4.2vw,2.75rem);text-transform:uppercase}
+h3{font-size:1.45rem;text-transform:uppercase;letter-spacing:.02em}
+p{margin:0}
+.eyebrow{font:500 .75rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--amber-ink)}
+.lede{max-width:62ch;color:var(--muted)}
+
+/* header */
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--band);color:var(--band-fg);border-bottom:1px solid var(--band-rule)}
+header.top .wrap{display:flex;align-items:center;gap:20px;padding-block:12px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:auto}
+.brand svg{width:34px;height:36px;flex:none}
+.brand b{font:800 1.3rem/1 var(--display);letter-spacing:.04em}
+.brand b span{color:var(--amber)}
+nav.links{display:flex;gap:22px;font-size:.92rem}
+nav.links a{text-decoration:none;color:var(--band-muted)}
+nav.links a:hover{color:var(--band-fg)}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:4px;padding:11px 18px;font:600 .95rem/1 var(--body);cursor:pointer;text-decoration:none}
+.btn-amber{background:var(--amber);color:#1A1206}
+.btn-amber:hover{filter:brightness(1.06)}
+.btn-ghost{background:transparent;color:var(--band-fg);border:1px solid var(--band-rule)}
+@media (max-width:760px){nav.links{display:none}}
+
+/* hero */
+.hero{background:var(--band);color:var(--band-fg)}
+.hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:48px;align-items:center;padding-block:56px 64px}
+.hero h1{font-size:clamp(2.6rem,6.4vw,4.6rem);text-transform:uppercase;letter-spacing:.005em}
+.hero h1 em{font-style:normal;color:var(--amber)}
+.hero .copy{display:grid;gap:22px;min-width:0}
+.hero .copy p{color:var(--band-muted);max-width:52ch;font-size:1.08rem}
+.hero .eyebrow{color:var(--amber)}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px}
+.rate-chip{font:500 .85rem/1 var(--mono);color:var(--band-muted)}
+.rate-chip b{color:var(--band-fg);font-weight:500}
+.scope{background:#0A1420;border:1px solid var(--band-rule);border-radius:6px;padding:16px 16px 10px;min-width:0}
+.scope-head{display:flex;justify-content:space-between;gap:12px;font:500 .72rem/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#8FA3B8;margin-bottom:8px;flex-wrap:wrap}
+.scope-head .live{color:#34C2B2}
+.scope svg{width:100%;height:auto;display:block}
+.readouts{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--band-rule);margin-top:10px;border-radius:4px;overflow:hidden}
+.readouts div{background:#0A1420;padding:8px 10px;font:400 .7rem/1.3 var(--mono);color:#8FA3B8}
+.readouts b{display:block;font:500 1rem/1.3 var(--mono);color:#EEF2F6;font-variant-numeric:tabular-nums}
+@media (max-width:880px){.hero .wrap{grid-template-columns:1fr;gap:36px;padding-block:40px 48px}}
+@media (max-width:460px){.readouts{grid-template-columns:repeat(2,1fr)}}
+@media (prefers-reduced-motion:no-preference){
+  .trace{stroke-dasharray:900;stroke-dashoffset:900;animation:draw 2.4s .3s ease-out forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+}
+
+section{padding-block:72px}
+section + section{border-top:1px solid var(--rule)}
+.sec-head{display:grid;gap:12px;margin-bottom:36px}
+
+/* services */
+.svc{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:2px solid var(--fg)}
+.svc article{padding:22px 22px 26px 0;border-bottom:1px solid var(--rule);display:grid;gap:10px;align-content:start;min-width:0}
+.svc article:not(:nth-child(3n+1)){padding-left:22px;border-left:1px solid var(--rule)}
+.svc .tag{font:500 .72rem/1 var(--mono);color:var(--teal);letter-spacing:.06em;text-transform:uppercase}
+.svc p{color:var(--muted);font-size:.95rem}
+.svc ul{margin:4px 0 0;padding-left:18px;font-size:.9rem;color:var(--fg)}
+.svc li{margin:2px 0}
+@media (max-width:900px){.svc{grid-template-columns:1fr 1fr}.svc article:nth-child(n){padding-left:0;border-left:0}.svc article:nth-child(2n){padding-left:22px;border-left:1px solid var(--rule)}}
+@media (max-width:600px){.svc{grid-template-columns:1fr}.svc article:nth-child(n){padding-left:0;border-left:0}}
+
+.platforms{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.platforms span{font:500 .78rem/1 var(--mono);border:1px solid var(--rule);border-radius:3px;padding:7px 9px;color:var(--muted);background:var(--panel)}
+.platforms .lbl{border:0;background:none;padding-left:0;color:var(--fg)}
+
+/* process */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:20px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;gap:8px;align-content:start;min-width:0;padding-top:14px;border-top:3px solid var(--rule)}
+.steps li:first-child{border-top-color:var(--amber)}
+.steps li::before{content:counter(s,decimal-leading-zero);font:500 .8rem/1 var(--mono);color:var(--amber-ink)}
+.steps b{font:700 1.15rem/1.1 var(--display);text-transform:uppercase;letter-spacing:.02em}
+.steps p{font-size:.92rem;color:var(--muted)}
+@media (max-width:900px){.steps{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.steps{grid-template-columns:1fr}}
+
+/* pricing */
+.pricing{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:48px;align-items:start}
+.anchor{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:28px;display:grid;gap:10px}
+.anchor .big{font:700 4.2rem/1 var(--display);color:var(--fg)}
+.anchor .big small{font:500 1.1rem var(--mono);color:var(--muted)}
+.anchor p{color:var(--muted);font-size:.95rem}
+.table-wrap{overflow-x:auto}
+table.rates{width:100%;border-collapse:collapse;font-size:.95rem}
+.rates th,.rates td{text-align:left;padding:12px 10px 12px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+.rates th{font:500 .72rem/1.2 var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.rates td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right;padding-right:0}
+.rates th.num{text-align:right;padding-right:0}
+.rates td small{display:block;color:var(--muted);font-size:.83rem}
+.fine{margin-top:14px;font-size:.85rem;color:var(--muted);max-width:70ch}
+@media (max-width:860px){.pricing{grid-template-columns:1fr;gap:28px}}
+
+/* about */
+.about{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:48px}
+.about p + p{margin-top:14px}
+.creds{list-style:none;margin:0;padding:0;display:grid;gap:0;border-top:2px solid var(--fg)}
+.creds li{padding:12px 0;border-bottom:1px solid var(--rule);font-size:.95rem;display:grid;grid-template-columns:7.5rem 1fr;gap:12px}
+.creds li span{font:500 .74rem/1.6 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+@media (max-width:760px){.about{grid-template-columns:1fr;gap:28px}.creds li{grid-template-columns:1fr;gap:2px}}
+
+/* quote form */
+#quote{background:var(--panel)}
+.qgrid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr);gap:48px;align-items:start}
+.qside{display:grid;gap:16px}
+.qside ul{margin:0;padding-left:18px;color:var(--muted);font-size:.95rem}
+.qside .contact{font:500 .9rem/1.6 var(--mono)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:16px 18px}
+.f{display:grid;gap:6px;min-width:0}
+.f.full{grid-column:1/-1}
+label,.legend{font-size:.85rem;font-weight:600}
+.req{color:var(--amber-ink)}
+input,select,textarea{width:100%;font:inherit;font-size:.95rem;color:var(--fg);background:var(--ground);border:1px solid var(--rule);border-radius:4px;padding:10px 12px}
+textarea{min-height:130px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--focus);outline-offset:0;border-color:transparent}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-top:6px}
+.checks label,.radios label{font-weight:400;font-size:.92rem;display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.checks input,.radios input{width:auto;margin-top:5px;accent-color:var(--teal)}
+.radios{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:6px}
+.err{color:var(--bad);font-size:.82rem;min-height:0}
+.submit-row{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.submit-row small{color:var(--muted)}
+.done{grid-column:1/-1;border:1px solid var(--rule);border-left:4px solid var(--ok);border-radius:4px;padding:18px;display:grid;gap:12px;background:var(--ground)}
+.done pre{margin:0;white-space:pre-wrap;font:400 .82rem/1.5 var(--mono);background:var(--panel);border:1px solid var(--rule);border-radius:4px;padding:12px;max-height:260px;overflow:auto}
+.btn-ink{background:var(--fg);color:var(--ground)}
+@media (max-width:860px){.qgrid{grid-template-columns:1fr;gap:28px}}
+@media (max-width:560px){form{grid-template-columns:1fr}.checks{grid-template-columns:1fr}}
+
+footer{background:var(--band);color:var(--band-muted);font-size:.85rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;padding-block:28px}
+</style>
+
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 100 102">
+    <path d="M50 4 L90 15 V48 C90 74 72 90 50 98 C28 90 10 74 10 48 V15 Z" fill="#0E1B2C"/>
+    <path d="M50 9.5 L85 19 V48 C85 71 69 85 50 92.5 C31 85 15 71 15 48 V19 Z" fill="none" stroke="#F2A33A" stroke-width="2" opacity=".6"/>
+    <g fill="#F2A33A"><path d="M34 50 A16 16 0 0 1 66 50 Z"/>
+      <rect x="48.8" y="22" width="2.4" height="7" rx="1.2"/>
+      <rect x="48.8" y="22" width="2.4" height="7" rx="1.2" transform="rotate(-45 50 50)"/>
+      <rect x="48.8" y="22" width="2.4" height="7" rx="1.2" transform="rotate(45 50 50)"/>
+      <rect x="48.8" y="22" width="2.4" height="7" rx="1.2" transform="rotate(-80 50 50)"/>
+      <rect x="48.8" y="22" width="2.4" height="7" rx="1.2" transform="rotate(80 50 50)"/></g>
+    <rect x="22" y="51.5" width="56" height="2.2" rx="1.1" fill="#F2A33A"/>
+    <path d="M28 74 H38 C42 74 42 60 47 60 C52 60 52 66.5 57 66.5 C61.5 66.5 61.5 63.5 65 63.5 H73" fill="none" stroke="#2BB3A3" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Renewable Warriors home"><svg><use href="#mark"/></svg><b>RENEWABLE <span>WARRIORS</span></b></a>
+    <nav class="links" aria-label="Sections">
+      <a href="#services">Services</a><a href="#process">Process</a><a href="#pricing">Pricing</a><a href="#about">About</a>
+    </nav>
+    <a class="btn btn-amber" href="#quote">Request a quote</a>
+  </div>
+</header>
+
+<div class="hero" id="top">
+  <div class="wrap">
+    <div class="copy">
+      <span class="eyebrow">SCADA &amp; PPC integration · troubleshooting · tuning</span>
+      <h1>When the plant won't <em>hit setpoint</em>, call the people who tune it.</h1>
+      <p>Renewable Warriors fixes, changes and tunes the controls that sit between your inverters and the utility: Ignition SCADA and power plant controllers for utility-scale solar, storage, wind and hybrid sites.</p>
+      <div class="cta-row">
+        <a class="btn btn-amber" href="#quote">Request a quote</a>
+        <a class="btn btn-ghost" href="#services">See services</a>
+      </div>
+      <span class="rate-chip">Controls services from <b>$300/hr</b> · remote support nationwide</span>
+    </div>
+
+    <div class="scope" role="img" aria-label="Example plot: plant active power following a setpoint step from 60 to 80 megawatts with small overshoot and settling inside the deadband.">
+      <div class="scope-head"><span>POI · Active power · P-control</span><span class="live">● Tuned response (example)</span></div>
+      <svg viewBox="0 0 480 230">
+        <g stroke="#1C2C40" stroke-width="1">
+          <line x1="40" y1="30" x2="470" y2="30"/><line x1="40" y1="80" x2="470" y2="80"/>
+          <line x1="40" y1="130" x2="470" y2="130"/><line x1="40" y1="180" x2="470" y2="180"/>
+          <line x1="40" y1="200" x2="470" y2="200" stroke="#2A3D55"/>
+        </g>
+        <g font-family="IBM Plex Mono, monospace" font-size="10" fill="#8FA3B8">
+          <text x="34" y="33" text-anchor="end">90</text><text x="34" y="83" text-anchor="end">80</text>
+          <text x="34" y="133" text-anchor="end">70</text><text x="34" y="183" text-anchor="end">60</text>
+          <text x="40" y="216">0 s</text><text x="190" y="216">15 s</text><text x="340" y="216">30 s</text><text x="470" y="216" text-anchor="end">43 s</text>
+          <text x="8" y="20">MW</text>
+        </g>
+        <rect x="150" y="76" width="320" height="8" fill="#F2A33A" opacity=".14"/>
+        <path d="M40 180 H150 V80 H470" fill="none" stroke="#F2A33A" stroke-width="2" stroke-dasharray="5 4"/>
+        <path class="trace" d="M40 181 C80 179 120 182 150 180 C170 178 180 150 196 112 C210 82 220 70 234 72 C250 74 258 86 272 86 C288 86 296 79 312 79 C330 79 340 81 360 81 C390 80 430 80.5 470 80" fill="none" stroke="#34C2B2" stroke-width="2.6" stroke-linecap="round"/>
+        <g font-family="IBM Plex Mono, monospace" font-size="10">
+          <text x="156" y="72" fill="#F2A33A">setpoint 80.0 MW</text>
+          <text x="244" y="64" fill="#34C2B2">overshoot 1.6%</text>
+        </g>
+      </svg>
+      <div class="readouts">
+        <div>Setpoint<b>80.0 MW</b></div>
+        <div>Actual<b>79.9 MW</b></div>
+        <div>Rise (10–90%)<b>3.8 s</b></div>
+        <div>Settle ±1%<b>14.2 s</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main>
+<section id="services">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Services</span>
+      <h2>Six things we do, and do well</h2>
+      <p class="lede">Every engagement is scoped, change-controlled and documented. We work alongside your O&amp;M team, EPC or asset manager, and the site owner keeps operational authority.</p>
+    </div>
+    <div class="svc">
+      <article>
+        <span class="tag">Ignition SCADA</span>
+        <h3>Troubleshooting Ignition</h3>
+        <p>Finding why tags are stale, screens are wrong or historian data is missing.</p>
+        <ul><li>Device connections: Modbus TCP, DNP3, OPC UA</li><li>Gateway, redundancy and licensing issues</li><li>Alarming, historian and reporting gaps</li></ul>
+      </article>
+      <article>
+        <span class="tag">Power plant control</span>
+        <h3>Troubleshooting PPCs</h3>
+        <p>Root cause when the plant misses setpoints, ignores curtailment or trips modes.</p>
+        <ul><li>P, Q, PF and voltage control faults</li><li>Inverter and BESS command paths</li><li>Utility / AGC / ISO signal issues at the POI</li></ul>
+      </article>
+      <article>
+        <span class="tag">Ignition SCADA</span>
+        <h3>Implementing changes to Ignition</h3>
+        <p>New devices, screens, tags and reports, built and tested before they go live.</p>
+        <ul><li>Adding inverters, meters, met stations, BESS</li><li>HMI screens, alarms and dashboards</li><li>Project backups and version-controlled exports</li></ul>
+      </article>
+      <article>
+        <span class="tag">Power plant control</span>
+        <h3>Implementing changes to PPCs</h3>
+        <p>Logic, setpoint and configuration changes with a written rollback plan.</p>
+        <ul><li>New control modes and ramp-rate limits</li><li>Interconnection or utility requirement updates</li><li>Expansions, repowers and hybrid additions</li></ul>
+      </article>
+      <article>
+        <span class="tag">Power plant control</span>
+        <h3>Tuning PPCs</h3>
+        <p>Response that is fast, stable and inside the limits your interconnection agreement sets.</p>
+        <ul><li>Loop gains, deadbands and ramp rates</li><li>Step tests with before/after trend data</li><li>Volt/VAR and frequency response behavior</li></ul>
+      </article>
+      <article>
+        <span class="tag">Testing</span>
+        <h3>Mod testing</h3>
+        <p>Planning, running and documenting the tests that prove a change works.</p>
+        <ul><li>Test procedures written to utility requirements</li><li>Witness testing support with the utility or ISO</li><li>Signed test reports with plotted results</li></ul>
+      </article>
+    </div>
+    <div class="platforms" aria-label="Platforms and protocols">
+      <span class="lbl">Works with:</span>
+      <span>Ignition</span><span>SEL RTAC</span><span>Modbus TCP</span><span>DNP3</span><span>OPC UA</span><span>IEC 61850</span><span>Firewalls &amp; VPN</span>
+    </div>
+  </div>
+</section>
+
+<section id="process">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">How an engagement runs</span>
+      <h2>No surprise changes on a live plant</h2>
+    </div>
+    <ol class="steps">
+      <li><b>Request a quote</b><p>Tell us the site, the equipment and what's going wrong. Emergencies get a same-day reply.</p></li>
+      <li><b>Scope &amp; SOW</b><p>A short call, then a statement of work with an hours estimate you approve.</p></li>
+      <li><b>Change authorization</b><p>Before touching production, we take backups and you sign off on the change and rollback plan.</p></li>
+      <li><b>Work &amp; test</b><p>Remote over your VPN or onsite. Every change is tested and trended.</p></li>
+      <li><b>Report</b><p>You get the findings, what changed, test plots and updated backups.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="eyebrow">Pricing</span>
+      <h2>Simple hourly rates</h2>
+    </div>
+    <div class="pricing">
+      <div class="anchor">
+        <span class="eyebrow">Standard rate</span>
+        <div class="big">$300<small> /hr</small></div>
+        <p>Remote troubleshooting, changes, tuning and test support during business hours (Mon–Fri, 8 am–6 pm ET). Billed in 15-minute increments after a 1-hour minimum.</p>
+        <a class="btn btn-amber" href="#quote" style="justify-self:start">Request a quote</a>
+      </div>
+      <div>
+        <div class="table-wrap">
+          <table class="rates">
+            <thead><tr><th>Service</th><th class="num">Rate</th></tr></thead>
+            <tbody>
+              <tr><td>Remote support<small>1-hour minimum</small></td><td class="num">$300/hr</td></tr>
+              <tr><td>Onsite support<small>4-hour minimum per site day</small></td><td class="num">$300/hr</td></tr>
+              <tr><td>After-hours &amp; weekends<small>Scheduled work outside business hours</small></td><td class="num">$450/hr</td></tr>
+              <tr><td>Emergency response<small>Same-day, plant down or out of compliance</small></td><td class="num">$600/hr</td></tr>
+              <tr><td>Travel time<small>Portal to portal; expenses billed at cost</small></td><td class="num">$150/hr</td></tr>
+              <tr><td>Prepaid 20-hour block<small>Use within 12 months, remote or onsite</small></td><td class="num">$5,700</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="fine">Fixed-price quotes are available for defined scopes such as tuning and mod testing packages. Invoices are net 30. Final rates are set in your statement of work.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="about">
+  <div class="wrap about">
+    <div>
+      <div class="sec-head" style="margin-bottom:20px">
+        <span class="eyebrow">About</span>
+        <h2>Built by a controls specialist, not a sales team</h2>
+      </div>
+      <p>Renewable Warriors was founded by Jason Briggs, a SCADA and controls specialist with more than a decade in utility-scale renewables. He has led controls teams, commissioned power plant controllers, and spent a lot of nights on the phone with sites that would not follow the utility's setpoint.</p>
+      <p>The work is direct: the person you talk to is the person who connects to your site. We bring a cybersecurity background to every remote session, work through the access you control, and leave no persistent connections behind.</p>
+    </div>
+    <ul class="creds">
+      <li><span>Experience</span>10+ years in solar, storage and SCADA</li>
+      <li><span>Specialties</span>SEL RTAC, PPC controls, device communications</li>
+      <li><span>Background</span>Integrator and controls-vendor team lead roles</li>
+      <li><span>Education</span>B.S. Cyber Security; A.A.S. Network Administration</li>
+      <li><span>Based in</span>Upstate New York · serving sites nationwide</li>
+    </ul>
+  </div>
+</section>
+
+<section id="quote">
+  <div class="wrap qgrid">
+    <div class="qside">
+      <span class="eyebrow">Request a quote</span>
+      <h2>Tell us about the site</h2>
+      <p class="lede">We reply within one business day with questions or an estimate. For a plant that is down right now, choose “Emergency” and include a phone number.</p>
+      <ul>
+        <li>No cost for the quote</li>
+        <li>NDA available before you share drawings or credentials</li>
+        <li>Never send passwords in this form</li>
+      </ul>
+      <p class="contact">quotes@renewablewarriors.com</p>
+    </div>
+
+    <form id="qform" novalidate>
+      <div class="f"><label for="q-name">Name <span class="req">*</span></label><input id="q-name" name="name" autocomplete="name" required><span class="err" id="e-name"></span></div>
+      <div class="f"><label for="q-company">Company <span class="req">*</span></label><input id="q-company" name="company" autocomplete="organization" required><span class="err" id="e-company"></span></div>
+      <div class="f"><label for="q-email">Email <span class="req">*</span></label><input id="q-email" name="email" type="email" autocomplete="email" required><span class="err" id="e-email"></span></div>
+      <div class="f"><label for="q-phone">Phone</label><input id="q-phone" name="phone" type="tel" autocomplete="tel"></div>
+      <div class="f"><label for="q-site">Site / project name</label><input id="q-site" name="site" placeholder="e.g. Cedar Ridge Solar"></div>
+      <div class="f"><label for="q-loc">Site location (state)</label><input id="q-loc" name="location" placeholder="e.g. Texas"></div>
+      <div class="f"><label for="q-type">Plant type</label>
+        <select id="q-type" name="plantType"><option>Solar PV</option><option>Battery storage (BESS)</option><option>Solar + storage</option><option>Wind</option><option>Other / hybrid</option></select></div>
+      <div class="f"><label for="q-mw">Size at POI (MW AC)</label><input id="q-mw" name="mw" inputmode="decimal" placeholder="e.g. 80"></div>
+      <div class="f"><label for="q-iso">Utility or ISO/RTO</label><input id="q-iso" name="iso" placeholder="e.g. ERCOT, PJM, NYISO"></div>
+      <div class="f"><label for="q-ppc">PPC / SCADA platform</label><input id="q-ppc" name="platform" placeholder="e.g. RTAC-based PPC, Ignition 8.1"></div>
+
+      <fieldset class="f full">
+        <span class="legend">Services needed <span class="req">*</span></span>
+        <div class="checks">
+          <label><input type="checkbox" id="s1" name="services" value="Troubleshooting Ignition">Troubleshooting Ignition</label>
+          <label><input type="checkbox" id="s2" name="services" value="Troubleshooting PPC">Troubleshooting PPC</label>
+          <label><input type="checkbox" id="s3" name="services" value="Changes to Ignition">Changes to Ignition</label>
+          <label><input type="checkbox" id="s4" name="services" value="Changes to PPC">Changes to PPC</label>
+          <label><input type="checkbox" id="s5" name="services" value="PPC tuning">PPC tuning</label>
+          <label><input type="checkbox" id="s6" name="services" value="Mod testing">Mod testing</label>
+        </div>
+        <span class="err" id="e-services"></span>
+      </fieldset>
+
+      <fieldset class="f full">
+        <span class="legend">How soon?</span>
+        <div class="radios">
+          <label><input type="radio" id="u1" name="urgency" value="Planned (2+ weeks)" checked>Planned (2+ weeks)</label>
+          <label><input type="radio" id="u2" name="urgency" value="This week">This week</label>
+          <label><input type="radio" id="u3" name="urgency" value="Emergency (site down / out of compliance)">Emergency</label>
+        </div>
+      </fieldset>
+
+      <div class="f full"><label for="q-desc">What's going on? <span class="req">*</span></label>
+        <textarea id="q-desc" name="description" placeholder="Symptoms, recent changes, alarms, utility requirements, deadlines…" required></textarea><span class="err" id="e-desc"></span></div>
+
+      <div class="submit-row">
+        <button class="btn btn-amber" type="submit">Send quote request</button>
+        <small>Fields marked * are required.</small>
+      </div>
+      <div class="done" id="done" hidden aria-live="polite"></div>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Renewable Warriors LLC · SCADA and PPC services for renewable power plants</span>
+    <span>quotes@renewablewarriors.com</span>
+  </div>
+</footer>
+
+<script>
+/* When this page is hosted on its own domain, set FORM_ENDPOINT to a form service URL
+   (e.g. Formspree, Basin, or your own API). Left empty, the form prepares the request to send by email. */
+const FORM_ENDPOINT = "";
+const QUOTE_EMAIL = "quotes@renewablewarriors.com";
+
+const form = document.getElementById('qform');
+const done = document.getElementById('done');
+const setErr = (id, msg) => { document.getElementById(id).textContent = msg; };
+
+function collect(){
+  const fd = new FormData(form);
+  return {
+    name: fd.get('name').trim(), company: fd.get('company').trim(), email: fd.get('email').trim(),
+    phone: fd.get('phone').trim(), site: fd.get('site').trim(), location: fd.get('location').trim(),
+    plantType: fd.get('plantType'), mw: fd.get('mw').trim(), iso: fd.get('iso').trim(),
+    platform: fd.get('platform').trim(), services: fd.getAll('services'), urgency: fd.get('urgency'),
+    description: fd.get('description').trim()
+  };
+}
+function validate(d){
+  let ok = true;
+  setErr('e-name', d.name ? '' : 'Enter your name.'); ok = ok && !!d.name;
+  setErr('e-company', d.company ? '' : 'Enter your company.'); ok = ok && !!d.company;
+  const em = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email);
+  setErr('e-email', em ? '' : 'Enter an email address like name@company.com.'); ok = ok && em;
+  setErr('e-services', d.services.length ? '' : 'Pick at least one service.'); ok = ok && d.services.length > 0;
+  setErr('e-desc', d.description ? '' : 'Describe the problem or the work needed.'); ok = ok && !!d.description;
+  return ok;
+}
+function summary(d){
+  return [
+    `QUOTE REQUEST — ${d.urgency}`,
+    `Name: ${d.name}`, `Company: ${d.company}`, `Email: ${d.email}`, d.phone && `Phone: ${d.phone}`,
+    `Site: ${d.site || '—'} (${d.location || 'location not given'})`,
+    `Plant: ${d.plantType}${d.mw ? ', ' + d.mw + ' MW AC' : ''}`,
+    d.iso && `Utility / ISO: ${d.iso}`, d.platform && `Platform: ${d.platform}`,
+    `Services: ${d.services.join(', ')}`, '', d.description
+  ].filter(x => x !== null && x !== undefined && x !== false).join('\n');
+}
+function showManual(text){
+  done.innerHTML = '';
+  const h = document.createElement('strong'); h.textContent = 'Your request is ready to send';
+  const p = document.createElement('p'); p.textContent = `Copy it and email it to ${QUOTE_EMAIL}. We reply within one business day.`;
+  const pre = document.createElement('pre'); pre.textContent = text; pre.id = 'q-summary';
+  const row = document.createElement('div'); row.className = 'cta-row';
+  const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'btn btn-ink'; copy.textContent = 'Copy request';
+  copy.addEventListener('click', () => {
+    navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Copied'; })
+      .catch(() => { const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r); copy.textContent = 'Text selected — press Copy'; });
+  });
+  const mail = document.createElement('a'); mail.className = 'btn btn-amber';
+  mail.href = `mailto:${QUOTE_EMAIL}?subject=${encodeURIComponent('Quote request')}&body=${encodeURIComponent(text)}`;
+  mail.textContent = 'Open in email app';
+  row.append(copy, mail);
+  done.append(h, p, pre, row); done.hidden = false;
+}
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const d = collect();
+  if (!validate(d)) { form.querySelector('.err:not(:empty)')?.closest('.f')?.querySelector('input,textarea')?.focus(); return; }
+  const text = summary(d);
+  if (FORM_ENDPOINT) {
+    try {
+      const r = await fetch(FORM_ENDPOINT, { method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'}, body: JSON.stringify({...d, _subject:'Quote request: ' + d.company}) });
+      if (!r.ok) throw new Error(r.status);
+      done.innerHTML = ''; const s = document.createElement('strong'); s.textContent = 'Request sent. We will reply within one business day.';
+      done.append(s); done.hidden = false; form.reset(); return;
+    } catch (err) { /* fall through to manual send */ }
+  }
+  showManual(text);
+});
+</script>
+
+</body>
+</html>
