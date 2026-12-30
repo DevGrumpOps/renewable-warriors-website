@@ -24,7 +24,7 @@ In GoDaddy → My Products → renewablewarriors.com → DNS, delete any existin
 | A     | @    | 185.199.109.153         |
 | A     | @    | 185.199.110.153         |
 | A     | @    | 185.199.111.153         |
-| CNAME | www  | jbriggs518.github.io    |
+| CNAME | www  | DevGrumpOps.github.io    |
 
 Then in this repo: Settings → Pages → Custom domain = `renewablewarriors.com`, and tick
 **Enforce HTTPS** once the certificate is issued (can take up to an hour or so after DNS updates).
